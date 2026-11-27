@@ -12,6 +12,8 @@ import {FloatingBubble} from './ui/FloatingBubble';
 import {PerfDashboard} from './ui/PerfDashboard';
 import {
   DEFAULT_THEME,
+  severityForFps,
+  severityForMemory,
   type PerfMonitorApi,
   type PerfMonitorProps,
 } from './types';
@@ -22,17 +24,14 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
       enabled = true,
       showFloatingButton = true,
       initiallyOpen = false,
-      sampleIntervalMs = 500,
+      sampleIntervalMs = 1000,
       jankThresholdMs = 17,
       slowRenderThresholdMs = 16,
-      slowNetworkThresholdMs = 1000,
-      trackNetwork = true,
       historySize = 60,
       theme: themeProp,
       children,
       onSlowRender,
       onJank,
-      onNetwork,
     } = props;
 
     const theme = useMemo(() => ({...DEFAULT_THEME, ...themeProp}), [themeProp]);
@@ -44,13 +43,9 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
       sampleIntervalMs,
       jankThresholdMs,
       slowRenderThresholdMs,
-      slowNetworkThresholdMs,
-      trackNetwork: !!trackNetwork,
       historySize,
-      theme,
       onSlowRender,
       onJank,
-      onNetwork,
     });
 
     useImperativeHandle(
@@ -70,8 +65,19 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
     }
 
     const jsFps = engine.jsFps;
-    const uiFps = engine.frames?.uiFps ?? 0;
+    const uiFps = engine.frames?.uiFps || 0;
     const memoryMb = engine.memory?.appUsedMb || 0;
+    const fpsSeverity = severityForFps(uiFps || jsFps);
+    const memSeverity = severityForMemory(
+      memoryMb,
+      engine.memory?.deviceTotalMb || 0,
+    );
+    const severity =
+      fpsSeverity === 'bad' || memSeverity === 'bad'
+        ? 'bad'
+        : fpsSeverity === 'warn' || memSeverity === 'warn'
+          ? 'warn'
+          : 'good';
 
     const content = children ? (
       <Profiler id="App" onRender={engine.onRender}>
@@ -89,7 +95,7 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
               uiFps={uiFps}
               memoryMb={memoryMb}
               jankCount={engine.jankEvents.length}
-              issue={engine.issue}
+              severity={severity}
               theme={theme}
               onPress={openDashboard}
             />
@@ -98,7 +104,6 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
         <PerfDashboard
           visible={open}
           theme={theme}
-          issue={engine.issue}
           memory={engine.memory}
           frames={engine.frames}
           jsFps={jsFps}
@@ -108,8 +113,6 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
           slowRenders={engine.slowRenders}
           jankEvents={engine.jankEvents}
           interactions={engine.interactions}
-          network={engine.network}
-          slowNetworkThresholdMs={slowNetworkThresholdMs}
           report={engine.report}
           onClose={() => setOpen(false)}
           onReset={engine.reset}
