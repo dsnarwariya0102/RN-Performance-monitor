@@ -38,50 +38,63 @@ class PerfMonitorImpl(private val reactContext: ReactApplicationContext) {
         if (running) return
         running = true
         resetWindow()
-        val callback = Choreographer.FrameCallback { frameTimeNs ->
-            if (!running) return@FrameCallback
-            if (lastFrameNs > 0L) {
-                val frameMs = (frameTimeNs - lastFrameNs) / 1_000_000.0
-                sumFrameMs += frameMs
-                countedFrames += 1
-                if (frameMs > maxFrameMs) maxFrameMs = frameMs
-                if (frameMs > 17.0) {
-                    jankCount += 1
-                    val dropped = ((frameMs / 16.666).toInt() - 1).coerceAtLeast(0)
-                    droppedFrames += dropped
+        val callback = object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNs: Long) {
+                if (!running) return
+                try {
+                    if (lastFrameNs > 0L) {
+                        val frameMs = (frameTimeNs - lastFrameNs) / 1_000_000.0
+                        sumFrameMs += frameMs
+                        countedFrames += 1
+                        if (frameMs > maxFrameMs) maxFrameMs = frameMs
+                        if (frameMs > 17.0) {
+                            jankCount += 1
+                            val dropped = ((frameMs / 16.666).toInt() - 1).coerceAtLeast(0)
+                            droppedFrames += dropped
+                        }
+                    }
+                    lastFrameNs = frameTimeNs
+                    if (windowStartNs == 0L) windowStartNs = frameTimeNs
+                    windowFrames += 1
+                    val elapsedMs = (frameTimeNs - windowStartNs) / 1_000_000.0
+                    if (elapsedMs >= 500.0) {
+                        uiFps = (windowFrames * 1000.0) / elapsedMs
+                        avgFrameMs = if (countedFrames > 0) sumFrameMs / countedFrames else 0.0
+                        windowFrames = 0
+                        windowStartNs = frameTimeNs
+                        sumFrameMs = 0.0
+                        countedFrames = 0
+                    }
+                    if (running) {
+                        Choreographer.getInstance().postFrameCallback(this)
+                    }
+                } catch (_: Exception) {
+                    running = false
                 }
             }
-            lastFrameNs = frameTimeNs
-            if (windowStartNs == 0L) windowStartNs = frameTimeNs
-            windowFrames += 1
-            val elapsedMs = (frameTimeNs - windowStartNs) / 1_000_000.0
-            if (elapsedMs >= 500.0) {
-                uiFps = (windowFrames * 1000.0) / elapsedMs
-                avgFrameMs = if (countedFrames > 0) sumFrameMs / countedFrames else 0.0
-                windowFrames = 0
-                windowStartNs = frameTimeNs
-                sumFrameMs = 0.0
-                countedFrames = 0
-            }
-            Choreographer.getInstance().postFrameCallback(frameCallback)
         }
         frameCallback = callback
         mainHandler.post {
-            Choreographer.getInstance().postFrameCallback(callback)
+            try {
+                Choreographer.getInstance().postFrameCallback(callback)
+            } catch (_: Exception) {
+                running = false
+            }
         }
     }
 
     fun stop() {
         running = false
-        frameCallback?.let {
+        val active = frameCallback
+        frameCallback = null
+        if (active != null) {
             mainHandler.post {
                 try {
-                    Choreographer.getInstance().removeFrameCallback(it)
+                    Choreographer.getInstance().removeFrameCallback(active)
                 } catch (_: Exception) {
                 }
             }
         }
-        frameCallback = null
     }
 
     fun resetCounters() {

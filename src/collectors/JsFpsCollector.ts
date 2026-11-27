@@ -1,8 +1,8 @@
-type Listener = (fps: number, frameMs: number) => void;
+type Listener = (fps: number, maxFrameMs: number) => void;
 
 /**
  * JS-thread FPS sampler using requestAnimationFrame.
- * This measures JS loop health, not the native UI thread.
+ * Emits at most ~2 times/sec so it never floods React state updates.
  */
 export class JsFpsCollector {
   private listener: Listener | null = null;
@@ -10,6 +10,7 @@ export class JsFpsCollector {
   private last = 0;
   private frames = 0;
   private windowStart = 0;
+  private maxFrameMs = 0;
   private running = false;
 
   start(listener: Listener) {
@@ -19,6 +20,7 @@ export class JsFpsCollector {
     this.last = 0;
     this.frames = 0;
     this.windowStart = 0;
+    this.maxFrameMs = 0;
     const loop = (now: number) => {
       if (!this.running) return;
       if (!this.windowStart) {
@@ -27,16 +29,15 @@ export class JsFpsCollector {
       }
       const frameMs = now - this.last;
       this.last = now;
+      if (frameMs > this.maxFrameMs) this.maxFrameMs = frameMs;
       this.frames += 1;
       const elapsed = now - this.windowStart;
       if (elapsed >= 500) {
         const fps = (this.frames * 1000) / elapsed;
-        this.listener?.(fps, frameMs);
+        this.listener?.(fps, this.maxFrameMs);
         this.frames = 0;
         this.windowStart = now;
-      } else if (frameMs > 0) {
-        // still emit frame duration for jank detection
-        this.listener?.(Math.min(60, 1000 / Math.max(frameMs, 1)), frameMs);
+        this.maxFrameMs = 0;
       }
       this.raf = requestAnimationFrame(loop);
     };

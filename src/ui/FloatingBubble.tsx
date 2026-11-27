@@ -1,5 +1,14 @@
-import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import React, {useMemo, useRef, useState} from 'react';
+import {
+  Dimensions,
+  PanResponder,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type GestureResponderEvent,
+  type PanResponderGestureState,
+} from 'react-native';
 import type {PerfTheme, Severity} from '../types';
 import {formatFps, formatMb} from '../types';
 
@@ -13,6 +22,21 @@ type Props = {
   onPress: () => void;
 };
 
+const EDGE = 8;
+const TAP_SLOP = 8;
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function defaultOrigin(width: number, height: number) {
+  const {width: sw, height: sh} = Dimensions.get('window');
+  return {
+    x: Math.max(EDGE, sw - width - 14),
+    y: Math.max(EDGE, sh - height - 28),
+  };
+}
+
 export function FloatingBubble({
   jsFps,
   uiFps,
@@ -25,10 +49,90 @@ export function FloatingBubble({
   const tone =
     severity === 'good' ? theme.good : severity === 'warn' ? theme.warn : theme.bad;
 
+  const sizeRef = useRef({width: 140, height: 72});
+  const posRef = useRef(defaultOrigin(140, 72));
+  const startRef = useRef({x: 0, y: 0});
+  const draggedRef = useRef(false);
+  const [position, setPosition] = useState(() => defaultOrigin(140, 72));
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => {
+          draggedRef.current = false;
+          startRef.current = {...posRef.current};
+        },
+        onPanResponderMove: (
+          _evt: GestureResponderEvent,
+          gesture: PanResponderGestureState,
+        ) => {
+          if (
+            Math.abs(gesture.dx) > TAP_SLOP ||
+            Math.abs(gesture.dy) > TAP_SLOP
+          ) {
+            draggedRef.current = true;
+          }
+
+          const {width: sw, height: sh} = Dimensions.get('window');
+          const {width, height} = sizeRef.current;
+          const next = {
+            x: clamp(startRef.current.x + gesture.dx, EDGE, sw - width - EDGE),
+            y: clamp(startRef.current.y + gesture.dy, EDGE, sh - height - EDGE),
+          };
+          posRef.current = next;
+          setPosition(next);
+        },
+        onPanResponderRelease: () => {
+          if (!draggedRef.current) {
+            onPress();
+          }
+        },
+        onPanResponderTerminate: () => {
+          draggedRef.current = false;
+        },
+      }),
+    [onPress],
+  );
+
+  const onLayout = (event: LayoutChangeEvent) => {
+    const {width, height} = event.nativeEvent.layout;
+    const prev = sizeRef.current;
+    sizeRef.current = {width, height};
+
+    if (
+      Math.abs(prev.width - width) < 1 &&
+      Math.abs(prev.height - height) < 1
+    ) {
+      return;
+    }
+
+    const {width: sw, height: sh} = Dimensions.get('window');
+    const next = {
+      x: clamp(posRef.current.x, EDGE, sw - width - EDGE),
+      y: clamp(posRef.current.y, EDGE, sh - height - EDGE),
+    };
+    posRef.current = next;
+    setPosition(next);
+  };
+
   return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.bubble, {backgroundColor: theme.card, borderColor: tone}]}>
+    <View
+      onLayout={onLayout}
+      {...panResponder.panHandlers}
+      style={[
+        styles.bubble,
+        {
+          left: position.x,
+          top: position.y,
+          backgroundColor: theme.card,
+          borderColor: tone,
+        },
+      ]}>
       <View style={[styles.pulse, {backgroundColor: tone}]} />
       <Text style={[styles.title, {color: theme.text}]}>PERF</Text>
       <Text style={[styles.line, {color: theme.text}]}>
@@ -37,15 +141,13 @@ export function FloatingBubble({
       <Text style={[styles.sub, {color: theme.muted}]}>
         {formatMb(memoryMb)} · jank {jankCount}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   bubble: {
     position: 'absolute',
-    right: 14,
-    bottom: 28,
     minWidth: 132,
     borderRadius: 18,
     borderWidth: 1.5,

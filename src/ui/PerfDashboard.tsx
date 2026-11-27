@@ -98,7 +98,7 @@ export function PerfDashboard({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <View style={[styles.screen, {backgroundColor: theme.background}]}>
         <View style={styles.header}>
           <View>

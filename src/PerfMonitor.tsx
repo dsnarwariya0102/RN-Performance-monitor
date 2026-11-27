@@ -1,6 +1,7 @@
 import React, {
   forwardRef,
   Profiler,
+  useCallback,
   useImperativeHandle,
   useMemo,
   useState,
@@ -35,6 +36,7 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
 
     const theme = useMemo(() => ({...DEFAULT_THEME, ...themeProp}), [themeProp]);
     const [open, setOpen] = useState(initiallyOpen);
+    const openDashboard = useCallback(() => setOpen(true), []);
 
     const engine = usePerfEngine({
       enabled: !!enabled,
@@ -84,19 +86,21 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
     ) : null;
 
     return (
-      <View style={styles.fill} pointerEvents="box-none">
-        {content}
-        {showFloatingButton ? (
-          <FloatingBubble
-            jsFps={jsFps}
-            uiFps={uiFps}
-            memoryMb={memoryMb}
-            jankCount={engine.jankEvents.length}
-            severity={severity}
-            theme={theme}
-            onPress={() => setOpen(true)}
-          />
-        ) : null}
+      <View style={styles.root}>
+        <View style={styles.content}>{content}</View>
+        <View pointerEvents="box-none" style={styles.overlay}>
+          {showFloatingButton ? (
+            <FloatingBubble
+              jsFps={jsFps}
+              uiFps={uiFps}
+              memoryMb={memoryMb}
+              jankCount={engine.jankEvents.length}
+              severity={severity}
+              theme={theme}
+              onPress={openDashboard}
+            />
+          ) : null}
+        </View>
         <PerfDashboard
           visible={open}
           theme={theme}
@@ -123,7 +127,15 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
 );
 
 const styles = StyleSheet.create({
-  fill: {
+  root: {
     flex: 1,
+  },
+  content: {
+    flex: 1,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 9999,
+    elevation: 9999,
   },
 });

@@ -21,7 +21,7 @@ class PerfMonitorPackage : TurboReactPackage() {
             mapOf(
                 RNPerfMonitorModule.NAME to ReactModuleInfo(
                     RNPerfMonitorModule.NAME,
-                    RNPerfMonitorModule.NAME,
+                    "com.rnperfmonitor.RNPerfMonitorModule",
                     false,
                     false,
                     false,

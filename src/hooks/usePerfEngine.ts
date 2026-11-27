@@ -67,20 +67,20 @@ export function usePerfEngine(options: Options) {
     }
 
     nativeCollector.start(sampleIntervalMs);
-    jsCollector.start((fps, frameMs) => {
+    jsCollector.start((fps, maxFrameMs) => {
       jsFpsRef.current = fps;
       setJsFps(fps);
       pushHistory(setJsFpsHistory, fps);
-      if (frameMs >= jankThresholdMs) {
+      if (maxFrameMs >= jankThresholdMs) {
         const now = Date.now();
         if (now - lastJankAt.current > 250) {
           lastJankAt.current = now;
           const event: JankEvent = {
             id: uid('jank'),
             timestamp: now,
-            durationMs: frameMs,
+            durationMs: maxFrameMs,
             source: 'js',
-            note: `JS frame ${frameMs.toFixed(1)}ms`,
+            note: `JS frame ${maxFrameMs.toFixed(1)}ms`,
           };
           setJankEvents(prev => [event, ...prev].slice(0, 100));
           onJank?.(event);

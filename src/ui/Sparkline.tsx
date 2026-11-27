@@ -11,7 +11,11 @@ type Props = {
 export function Sparkline({values, color, height = 36, max}: Props) {
   const peak = useMemo(() => {
     if (max && max > 0) return max;
-    const local = Math.max(...values, 1);
+    if (!values.length) return 1;
+    let local = 1;
+    for (let i = 0; i < values.length; i += 1) {
+      if (values[i] > local) local = values[i];
+    }
     return local;
   }, [max, values]);
 
@@ -29,7 +33,7 @@ export function Sparkline({values, color, height = 36, max}: Props) {
             style={[
               styles.bar,
               {
-                height: `${ratio * 100}%`,
+                height: Math.max(2, ratio * height),
                 backgroundColor: color,
                 opacity: 0.35 + ratio * 0.65,
               },
