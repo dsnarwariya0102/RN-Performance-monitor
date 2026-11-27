@@ -38,6 +38,21 @@ export default function App() {
 
 That’s it. In debug mode you’ll see a floating **PERF** bubble with live FPS + memory. Tap it for the dashboard.
 
+## Cause-aware colors (v1.1)
+
+The floating bubble explains **why** things feel slow:
+
+| Badge | Color | Meaning |
+|---|---|---|
+| **OK** | Green | Healthy |
+| **RENDER** | Purple | Heavy React render |
+| **UI BLOCK** / **JS BLOCK** | Red | Thread stutter — if renders happened too, likely blocked by rendering |
+| **NETWORK** | Orange | Slow API (`fetch`) response / pending too long |
+| **MEMORY** | Amber | High memory pressure |
+
+Auto-tracks `fetch` while enabled (`trackNetwork`, default `true`).  
+Tune with `slowNetworkThresholdMs` (default 1000).
+
 ## What developers get
 
 ### Floating bubble

@@ -9,7 +9,7 @@ import {
   type GestureResponderEvent,
   type PanResponderGestureState,
 } from 'react-native';
-import type {PerfTheme, Severity} from '../types';
+import type {PerfIssue, PerfTheme} from '../types';
 import {formatFps, formatMb} from '../types';
 
 type Props = {
@@ -17,7 +17,7 @@ type Props = {
   uiFps: number;
   memoryMb: number;
   jankCount: number;
-  severity: Severity;
+  issue: PerfIssue;
   theme: PerfTheme;
   onPress: () => void;
 };
@@ -42,18 +42,18 @@ export function FloatingBubble({
   uiFps,
   memoryMb,
   jankCount,
-  severity,
+  issue,
   theme,
   onPress,
 }: Props) {
-  const tone =
-    severity === 'good' ? theme.good : severity === 'warn' ? theme.warn : theme.bad;
+  const tone = issue.color;
+  const tint = issue.tint;
 
-  const sizeRef = useRef({width: 140, height: 72});
-  const posRef = useRef(defaultOrigin(140, 72));
+  const sizeRef = useRef({width: 156, height: 88});
+  const posRef = useRef(defaultOrigin(156, 88));
   const startRef = useRef({x: 0, y: 0});
   const draggedRef = useRef(false);
-  const [position, setPosition] = useState(() => defaultOrigin(140, 72));
+  const [position, setPosition] = useState(() => defaultOrigin(156, 88));
 
   const panResponder = useMemo(
     () =>
@@ -129,14 +129,20 @@ export function FloatingBubble({
         {
           left: position.x,
           top: position.y,
-          backgroundColor: theme.card,
+          backgroundColor: tint,
           borderColor: tone,
+          shadowColor: tone,
         },
       ]}>
-      <View style={[styles.pulse, {backgroundColor: tone}]} />
-      <Text style={[styles.title, {color: theme.text}]}>PERF</Text>
+      <View style={styles.headerRow}>
+        <Text style={[styles.title, {color: tone}]}>{issue.label}</Text>
+        <View style={[styles.pulse, {backgroundColor: tone}]} />
+      </View>
+      <Text style={[styles.detail, {color: theme.text}]} numberOfLines={2}>
+        {issue.detail}
+      </Text>
       <Text style={[styles.line, {color: theme.text}]}>
-        JS {formatFps(jsFps)} · UI {formatFps(uiFps || jsFps)}
+        JS {formatFps(jsFps)} · UI {formatFps(uiFps)}
       </Text>
       <Text style={[styles.sub, {color: theme.muted}]}>
         {formatMb(memoryMb)} · jank {jankCount}
@@ -148,22 +154,24 @@ export function FloatingBubble({
 const styles = StyleSheet.create({
   bubble: {
     position: 'absolute',
-    minWidth: 132,
+    minWidth: 156,
+    maxWidth: 220,
     borderRadius: 18,
-    borderWidth: 1.5,
+    borderWidth: 2,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
     shadowOffset: {width: 0, height: 8},
-    elevation: 10,
+    elevation: 12,
     zIndex: 9999,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   pulse: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
     width: 8,
     height: 8,
     borderRadius: 4,
@@ -173,8 +181,14 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 1,
   },
-  line: {
+  detail: {
     marginTop: 4,
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '600',
+  },
+  line: {
+    marginTop: 6,
     fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],

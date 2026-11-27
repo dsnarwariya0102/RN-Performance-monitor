@@ -13,6 +13,8 @@ import type {
   InteractionRecord,
   JankEvent,
   MemorySnapshot,
+  NetworkRecord,
+  PerfIssue,
   PerfReport,
   PerfTheme,
   RenderRecord,
@@ -21,18 +23,21 @@ import {
   formatFps,
   formatMb,
   formatMs,
+  formatUrl,
   severityForFps,
   severityForFrameMs,
   severityForMemory,
+  severityForNetworkMs,
 } from '../types';
 import {MetricCard} from './MetricCard';
 import {Sparkline} from './Sparkline';
 
-type Tab = 'overview' | 'memory' | 'renders' | 'jank' | 'actions';
+type Tab = 'overview' | 'memory' | 'renders' | 'jank' | 'network' | 'actions';
 
 type Props = {
   visible: boolean;
   theme: PerfTheme;
+  issue: PerfIssue;
   memory: MemorySnapshot | null;
   frames: FrameSnapshot | null;
   jsFps: number;
@@ -42,6 +47,8 @@ type Props = {
   slowRenders: RenderRecord[];
   jankEvents: JankEvent[];
   interactions: InteractionRecord[];
+  network: NetworkRecord[];
+  slowNetworkThresholdMs: number;
   report: PerfReport;
   onClose: () => void;
   onReset: () => void;
@@ -49,11 +56,19 @@ type Props = {
   onEndInteraction: (name: string) => void;
 };
 
-const TABS: Tab[] = ['overview', 'memory', 'renders', 'jank', 'actions'];
+const TABS: Tab[] = [
+  'overview',
+  'memory',
+  'renders',
+  'jank',
+  'network',
+  'actions',
+];
 
 export function PerfDashboard({
   visible,
   theme,
+  issue,
   memory,
   frames,
   jsFps,
@@ -63,6 +78,8 @@ export function PerfDashboard({
   slowRenders,
   jankEvents,
   interactions,
+  network,
+  slowNetworkThresholdMs,
   report,
   onClose,
   onReset,
@@ -71,19 +88,15 @@ export function PerfDashboard({
 }: Props) {
   const [tab, setTab] = useState<Tab>('overview');
 
-  const health = useMemo(() => {
-    const fps = severityForFps(frames?.uiFps || jsFps);
-    const mem = severityForMemory(
-      memory?.appUsedMb || 0,
-      memory?.deviceTotalMb || 0,
-    );
-    if (fps === 'bad' || mem === 'bad') return 'bad';
-    if (fps === 'warn' || mem === 'warn') return 'warn';
-    return 'good';
-  }, [frames?.uiFps, jsFps, memory?.appUsedMb, memory?.deviceTotalMb]);
-
-  const healthColor =
-    health === 'good' ? theme.good : health === 'warn' ? theme.warn : theme.bad;
+  const slowApis = useMemo(
+    () =>
+      network.filter(
+        item =>
+          item.durationMs >= slowNetworkThresholdMs ||
+          (item.pending && Date.now() - item.startedAt >= slowNetworkThresholdMs),
+      ),
+    [network, slowNetworkThresholdMs],
+  );
 
   const exportReport = async () => {
     const payload = JSON.stringify(report, null, 2);
@@ -98,13 +111,17 @@ export function PerfDashboard({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent={false}
+      onRequestClose={onClose}>
       <View style={[styles.screen, {backgroundColor: theme.background}]}>
         <View style={styles.header}>
           <View>
             <Text style={[styles.title, {color: theme.text}]}>Perf Monitor</Text>
             <Text style={[styles.subtitle, {color: theme.muted}]}>
-              Live debug metrics · Chucker-style
+              Live debug · cause-aware overlay
             </Text>
           </View>
           <Pressable
@@ -114,12 +131,19 @@ export function PerfDashboard({
           </Pressable>
         </View>
 
-        <View style={[styles.health, {backgroundColor: theme.card, borderColor: theme.border}]}>
-          <View style={[styles.healthDot, {backgroundColor: healthColor}]} />
-          <Text style={[styles.healthText, {color: theme.text}]}>
-            App health: {health.toUpperCase()}
+        <View
+          style={[
+            styles.health,
+            {backgroundColor: issue.tint, borderColor: issue.color},
+          ]}>
+          <View style={[styles.healthDot, {backgroundColor: issue.color}]} />
+          <Text style={[styles.healthText, {color: issue.color}]}>
+            {issue.label}
           </Text>
-          <Text style={[styles.healthMeta, {color: theme.muted}]}>
+          <Text style={[styles.healthMeta, {color: theme.text}]}>
+            {issue.detail}
+          </Text>
+          <Text style={[styles.healthMeta, {color: theme.muted, marginTop: 6}]}>
             JS {formatFps(jsFps)}fps · UI {formatFps(frames?.uiFps || 0)}fps ·{' '}
             {formatMb(memory?.appUsedMb || 0)}
           </Text>
@@ -158,6 +182,7 @@ export function PerfDashboard({
         <ScrollView contentContainerStyle={styles.content}>
           {tab === 'overview' ? (
             <>
+              <Legend theme={theme} />
               <View style={styles.grid}>
                 <MetricCard
                   label="JS FPS"
@@ -170,7 +195,9 @@ export function PerfDashboard({
                   label="UI FPS"
                   value={formatFps(frames?.uiFps || 0)}
                   hint="Native UI thread"
-                  severity={severityForFps(frames?.uiFps || 0)}
+                  severity={
+                    frames ? severityForFps(frames.uiFps || 0) : 'good'
+                  }
                   theme={theme}
                 />
                 <MetricCard
@@ -184,10 +211,16 @@ export function PerfDashboard({
                   theme={theme}
                 />
                 <MetricCard
-                  label="Jank"
-                  value={`${jankEvents.length}`}
-                  hint={`max ${formatMs(frames?.maxFrameMs || 0)}`}
-                  severity={severityForFrameMs(frames?.maxFrameMs || 0)}
+                  label="Slow APIs"
+                  value={`${slowApis.length}`}
+                  hint={`≥ ${slowNetworkThresholdMs}ms`}
+                  severity={
+                    slowApis.length >= 2
+                      ? 'bad'
+                      : slowApis.length === 1
+                        ? 'warn'
+                        : 'good'
+                  }
                   theme={theme}
                 />
               </View>
@@ -224,18 +257,14 @@ export function PerfDashboard({
               <Panel title="Trend" theme={theme}>
                 <Sparkline values={memoryHistory} color={theme.warn} height={72} />
               </Panel>
-              <Text style={[styles.help, {color: theme.muted}]}>
-                Rising native memory without dropping after screen changes often means a leak
-                or retained images/views.
-              </Text>
             </>
           ) : null}
 
           {tab === 'renders' ? (
             <>
               <Text style={[styles.help, {color: theme.muted}]}>
-                Slow React commits over your threshold. Wrap screens with the included Profiler
-                tree to capture component ids.
+                Purple RENDER = heavy React commits. If FPS also drops, bubble shows UI
+                BLOCK (likely blocked by rendering).
               </Text>
               {slowRenders.length === 0 ? (
                 <Empty text="No slow renders yet. Interact with the app." theme={theme} />
@@ -243,8 +272,16 @@ export function PerfDashboard({
                 slowRenders.map(item => (
                   <View
                     key={`${item.id}-${item.timestamp}`}
-                    style={[styles.listCard, {backgroundColor: theme.card, borderColor: theme.border}]}>
-                    <Text style={[styles.listTitle, {color: theme.text}]}>{item.id}</Text>
+                    style={[
+                      styles.listCard,
+                      {
+                        backgroundColor: theme.card,
+                        borderColor: theme.render,
+                      },
+                    ]}>
+                    <Text style={[styles.listTitle, {color: theme.render}]}>
+                      RENDER · {item.id}
+                    </Text>
                     <Text style={{color: theme.muted}}>
                       {item.phase} · {formatMs(item.actualDuration)} (base{' '}
                       {formatMs(item.baseDuration)})
@@ -269,13 +306,61 @@ export function PerfDashboard({
                 jankEvents.map(event => (
                   <View
                     key={event.id}
-                    style={[styles.listCard, {backgroundColor: theme.card, borderColor: theme.border}]}>
-                    <Text style={[styles.listTitle, {color: theme.text}]}>
-                      {event.source.toUpperCase()} · {formatMs(event.durationMs)}
+                    style={[
+                      styles.listCard,
+                      {backgroundColor: theme.card, borderColor: theme.bad},
+                    ]}>
+                    <Text style={[styles.listTitle, {color: theme.bad}]}>
+                      {event.source === 'ui' ? 'UI BLOCK' : 'JS BLOCK'} ·{' '}
+                      {formatMs(event.durationMs)}
                     </Text>
                     <Text style={{color: theme.muted}}>{event.note}</Text>
                   </View>
                 ))
+              )}
+            </>
+          ) : null}
+
+          {tab === 'network' ? (
+            <>
+              <Text style={[styles.help, {color: theme.muted}]}>
+                Orange NETWORK = slow fetch (default ≥ {slowNetworkThresholdMs}ms). Uses
+                patched global fetch while the monitor is enabled.
+              </Text>
+              {network.length === 0 ? (
+                <Empty text="No API calls captured yet." theme={theme} />
+              ) : (
+                network.map(item => {
+                  const sev = severityForNetworkMs(
+                    item.durationMs,
+                    slowNetworkThresholdMs,
+                  );
+                  const color =
+                    sev === 'bad'
+                      ? theme.bad
+                      : sev === 'warn'
+                        ? theme.network
+                        : theme.good;
+                  return (
+                    <View
+                      key={item.id}
+                      style={[
+                        styles.listCard,
+                        {backgroundColor: theme.card, borderColor: color},
+                      ]}>
+                      <Text style={[styles.listTitle, {color}]}>
+                        {item.pending ? 'PENDING' : item.status || 'DONE'} ·{' '}
+                        {item.method} · {formatMs(item.durationMs)}
+                      </Text>
+                      <Text style={{color: theme.muted}}>{formatUrl(item.url)}</Text>
+                      {item.error ? (
+                        <Text style={{color: theme.bad, marginTop: 4}}>
+                          {item.error}
+                        </Text>
+                      ) : null}
+                    </View>
+                  );
+                })
               )}
             </>
           ) : null}
@@ -303,21 +388,54 @@ export function PerfDashboard({
               {interactions.map(item => (
                 <View
                   key={item.id}
-                  style={[styles.listCard, {backgroundColor: theme.card, borderColor: theme.border}]}>
-                  <Text style={[styles.listTitle, {color: theme.text}]}>{item.name}</Text>
-                  <Text style={{color: theme.muted}}>{formatMs(item.durationMs)}</Text>
+                  style={[
+                    styles.listCard,
+                    {backgroundColor: theme.card, borderColor: theme.border},
+                  ]}>
+                  <Text style={[styles.listTitle, {color: theme.text}]}>
+                    {item.name}
+                  </Text>
+                  <Text style={{color: theme.muted}}>
+                    {formatMs(item.durationMs)}
+                  </Text>
                 </View>
               ))}
 
               <View style={styles.rowBtns}>
                 <ActionButton label="Reset data" theme={theme} onPress={onReset} />
-                <ActionButton label="Export JSON" theme={theme} onPress={exportReport} />
+                <ActionButton
+                  label="Export JSON"
+                  theme={theme}
+                  onPress={exportReport}
+                />
               </View>
             </>
           ) : null}
         </ScrollView>
       </View>
     </Modal>
+  );
+}
+
+function Legend({theme}: {theme: PerfTheme}) {
+  const items = [
+    {label: 'OK', color: theme.good},
+    {label: 'RENDER', color: theme.render},
+    {label: 'UI/JS BLOCK', color: theme.bad},
+    {label: 'NETWORK', color: theme.network},
+  ];
+  return (
+    <View style={[styles.legend, {borderColor: theme.border, backgroundColor: theme.card}]}>
+      <Text style={[styles.panelTitle, {color: theme.text}]}>Cause colors</Text>
+      <View style={styles.legendRow}>
+        {items.map(item => (
+          <View key={item.label} style={styles.legendItem}>
+            <View style={[styles.legendDot, {backgroundColor: item.color}]} />
+            <Text style={{color: theme.muted, fontSize: 11}}>{item.label}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -400,13 +518,13 @@ const styles = StyleSheet.create({
   health: {
     marginTop: 14,
     marginHorizontal: 16,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderRadius: 16,
     padding: 14,
   },
   healthDot: {width: 10, height: 10, borderRadius: 5, marginBottom: 8},
-  healthText: {fontSize: 16, fontWeight: '800'},
-  healthMeta: {marginTop: 4, fontSize: 12},
+  healthText: {fontSize: 16, fontWeight: '800', letterSpacing: 0.5},
+  healthMeta: {marginTop: 4, fontSize: 12, lineHeight: 17},
   tabs: {paddingHorizontal: 16, paddingTop: 14, gap: 8},
   tab: {
     borderWidth: 1,
@@ -418,6 +536,10 @@ const styles = StyleSheet.create({
   grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 10},
   panel: {borderWidth: 1, borderRadius: 16, padding: 12, gap: 8},
   panelTitle: {fontSize: 14, fontWeight: '800', marginBottom: 4},
+  legend: {borderWidth: 1, borderRadius: 16, padding: 12},
+  legendRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6},
+  legendItem: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  legendDot: {width: 8, height: 8, borderRadius: 4},
   kv: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -32,7 +32,9 @@ export class JsFpsCollector {
       if (frameMs > this.maxFrameMs) this.maxFrameMs = frameMs;
       this.frames += 1;
       const elapsed = now - this.windowStart;
-      if (elapsed >= 500) {
+      // Faster windows when stuttering so bubble color reacts quickly.
+      const windowMs = this.maxFrameMs >= 32 || this.frames < 8 ? 250 : 400;
+      if (elapsed >= windowMs) {
         const fps = (this.frames * 1000) / elapsed;
         this.listener?.(fps, this.maxFrameMs);
         this.frames = 0;
