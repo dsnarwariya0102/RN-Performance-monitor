@@ -1,4 +1,4 @@
-# react-native-perf-monitor
+# rn-performance-monitor
 
 Chucker-style **in-app performance monitor** for React Native.
 
@@ -14,9 +14,9 @@ Enable it in debug, get a floating bubble, tap it, and inspect:
 ## Install
 
 ```bash
-yarn add react-native-perf-monitor
+yarn add rn-performance-monitor
 # or
-npm i react-native-perf-monitor
+npm i rn-performance-monitor
 
 cd ios && pod install
 ```
@@ -24,7 +24,7 @@ cd ios && pod install
 ## Enable like Chucker
 
 ```tsx
-import {PerfMonitor} from 'react-native-perf-monitor';
+import {PerfMonitor} from 'rn-performance-monitor';
 
 export default function App() {
   return (

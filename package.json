@@ -1,5 +1,5 @@
 {
-  "name": "react-native-perf-monitor",
+  "name": "rn-performance-monitor",
   "version": "1.0.0",
   "description": "Chucker-style React Native performance monitor: live FPS, memory, jank, React render times, and a polished debug UI.",
   "main": "src/index.ts",
@@ -9,7 +9,7 @@
     "src",
     "android",
     "ios",
-    "react-native-perf-monitor.podspec",
+    "rn-performance-monitor.podspec",
     "README.md",
     "LICENSE"
   ],
@@ -27,10 +27,13 @@
   ],
   "author": "Dharmendra Singh",
   "license": "MIT",
-  "homepage": "https://github.com/dsnarwariya0102/react-native-perf-monitor#readme",
+  "homepage": "https://github.com/dsnarwariya0102/RN-Performance-monitor#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dsnarwariya0102/react-native-perf-monitor.git"
+    "url": "git+https://github.com/dsnarwariya0102/RN-Performance-monitor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dsnarwariya0102/RN-Performance-monitor/issues"
   },
   "publishConfig": {
     "access": "public"

@@ -3,14 +3,14 @@ require "json"
 package = JSON.parse(File.read(File.join(__dir__, "package.json")))
 
 Pod::Spec.new do |s|
-  s.name         = "react-native-perf-monitor"
+  s.name         = "rn-performance-monitor"
   s.version      = package["version"]
   s.summary      = package["description"]
-  s.homepage     = "https://github.com/dsnarwariya0102/react-native-perf-monitor"
+  s.homepage     = "https://github.com/dsnarwariya0102/RN-Performance-monitor"
   s.license      = package["license"]
   s.authors      = { "Dharmendra Singh" => "dev@local" }
   s.platforms    = { :ios => "13.4" }
-  s.source       = { :git => "https://github.com/dsnarwariya0102/react-native-perf-monitor.git", :tag => "#{s.version}" }
+  s.source       = { :git => "https://github.com/dsnarwariya0102/RN-Performance-monitor.git", :tag => "#{s.version}" }
   s.source_files = "ios/**/*.{h,m,mm}"
 
   if ENV["RCT_NEW_ARCH_ENABLED"] == "1" then
