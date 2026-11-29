@@ -22,6 +22,8 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
   function PerfMonitor(props, ref) {
     const {
       enabled = true,
+      currentScreenName,
+      getCurrentScreenName,
       showFloatingButton = true,
       initiallyOpen = false,
       sampleIntervalMs = 1000,
@@ -40,6 +42,8 @@ export const PerfMonitor = forwardRef<PerfMonitorApi, PerfMonitorProps>(
 
     const engine = usePerfEngine({
       enabled: !!enabled,
+      getCurrentScreenName: () =>
+        currentScreenName || getCurrentScreenName?.() || 'Unknown',
       sampleIntervalMs,
       jankThresholdMs,
       slowRenderThresholdMs,

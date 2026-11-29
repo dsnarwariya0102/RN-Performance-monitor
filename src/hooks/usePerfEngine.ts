@@ -16,8 +16,14 @@ function uid(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function normalizeScreenName(value?: string | null) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : 'Unknown';
+}
+
 type Options = {
   enabled: boolean;
+  getCurrentScreenName?: () => string | undefined | null;
   sampleIntervalMs: number;
   jankThresholdMs: number;
   slowRenderThresholdMs: number;
@@ -29,6 +35,7 @@ type Options = {
 export function usePerfEngine(options: Options) {
   const {
     enabled,
+    getCurrentScreenName,
     sampleIntervalMs,
     jankThresholdMs,
     slowRenderThresholdMs,
@@ -50,6 +57,10 @@ export function usePerfEngine(options: Options) {
   const jsCollector = useRef(new JsFpsCollector()).current;
   const lastJankAt = useRef(0);
   const jsFpsRef = useRef(60);
+  const getScreenName = useCallback(
+    () => normalizeScreenName(getCurrentScreenName?.()),
+    [getCurrentScreenName],
+  );
 
   const pushHistory = useCallback((setter: typeof setMemoryHistory, value: number) => {
     setter(prev => {
@@ -77,6 +88,7 @@ export function usePerfEngine(options: Options) {
           lastJankAt.current = now;
           const event: JankEvent = {
             id: uid('jank'),
+            screen: getScreenName(),
             timestamp: now,
             durationMs: maxFrameMs,
             source: 'js',
@@ -108,6 +120,7 @@ export function usePerfEngine(options: Options) {
       if (frame.maxFrameMs >= jankThresholdMs) {
         const event: JankEvent = {
           id: uid('ui'),
+          screen: getScreenName(),
           timestamp: now,
           durationMs: frame.maxFrameMs,
           source: 'ui',
@@ -125,6 +138,7 @@ export function usePerfEngine(options: Options) {
     };
   }, [
     enabled,
+    getScreenName,
     jankThresholdMs,
     jsCollector,
     onJank,
@@ -137,6 +151,7 @@ export function usePerfEngine(options: Options) {
       if (actualDuration < slowRenderThresholdMs) return;
       const record: RenderRecord = {
         id: String(id),
+        screen: getScreenName(),
         phase: phase as RenderRecord['phase'],
         actualDuration,
         baseDuration,
@@ -147,7 +162,7 @@ export function usePerfEngine(options: Options) {
       setSlowRenders(prev => [record, ...prev].slice(0, 100));
       onSlowRender?.(record);
     },
-    [onSlowRender, slowRenderThresholdMs],
+    [getScreenName, onSlowRender, slowRenderThresholdMs],
   );
 
   const markInteraction = useCallback((name: string) => {
@@ -159,13 +174,14 @@ export function usePerfEngine(options: Options) {
     const record: InteractionRecord = {
       id: uid('ix'),
       name,
+      screen: getScreenName(),
       startedAt: Date.now() - durationMs,
       endedAt: Date.now(),
       durationMs,
     };
     setInteractions(prev => [record, ...prev].slice(0, 50));
     return record;
-  }, []);
+  }, [getScreenName]);
 
   const reset = useCallback(() => {
     nativeCollector.reset();
@@ -180,6 +196,7 @@ export function usePerfEngine(options: Options) {
   const report = useMemo<PerfReport>(() => {
     return {
       createdAt: Date.now(),
+      currentScreen: getScreenName(),
       memory,
       frames: frames
         ? {...frames, jsFps: frames.jsFps || jsFps}
@@ -203,6 +220,7 @@ export function usePerfEngine(options: Options) {
     };
   }, [
     frames,
+    getScreenName,
     interactions,
     jankEvents,
     jsFps,

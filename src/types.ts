@@ -25,6 +25,7 @@ export type FrameSnapshot = {
 
 export type RenderRecord = {
   id: string;
+  screen: string;
   phase: 'mount' | 'update' | 'nested-update';
   actualDuration: number;
   baseDuration: number;
@@ -35,6 +36,7 @@ export type RenderRecord = {
 
 export type JankEvent = {
   id: string;
+  screen: string;
   timestamp: number;
   durationMs: number;
   source: 'js' | 'ui';
@@ -44,6 +46,7 @@ export type JankEvent = {
 export type InteractionRecord = {
   id: string;
   name: string;
+  screen: string;
   startedAt: number;
   endedAt: number;
   durationMs: number;
@@ -64,6 +67,10 @@ export type PerfTheme = {
 export type PerfMonitorProps = {
   /** Master switch. Prefer `__DEV__ && enabled`. */
   enabled?: boolean;
+  /** Current screen name, if you already track navigation state. */
+  currentScreenName?: string;
+  /** Lazy screen resolver, useful with React Navigation refs. */
+  getCurrentScreenName?: () => string | undefined | null;
   /** Show floating bubble. Default true. */
   showFloatingButton?: boolean;
   /** Auto-open dashboard on mount. Default false. */
@@ -96,6 +103,7 @@ export type PerfMonitorApi = {
 
 export type PerfReport = {
   createdAt: number;
+  currentScreen: string;
   memory: MemorySnapshot | null;
   frames: FrameSnapshot | null;
   slowRenders: RenderRecord[];

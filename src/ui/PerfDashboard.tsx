@@ -119,6 +119,9 @@ export function PerfDashboard({
           <Text style={[styles.healthText, {color: theme.text}]}>
             App health: {health.toUpperCase()}
           </Text>
+          <Text style={[styles.healthMeta, {color: theme.text}]}>
+            Screen: {report.currentScreen}
+          </Text>
           <Text style={[styles.healthMeta, {color: theme.muted}]}>
             JS {formatFps(jsFps)}fps · UI {formatFps(frames?.uiFps || 0)}fps ·{' '}
             {formatMb(memory?.appUsedMb || 0)}
@@ -246,7 +249,7 @@ export function PerfDashboard({
                     style={[styles.listCard, {backgroundColor: theme.card, borderColor: theme.border}]}>
                     <Text style={[styles.listTitle, {color: theme.text}]}>{item.id}</Text>
                     <Text style={{color: theme.muted}}>
-                      {item.phase} · {formatMs(item.actualDuration)} (base{' '}
+                      {item.screen} · {item.phase} · {formatMs(item.actualDuration)} (base{' '}
                       {formatMs(item.baseDuration)})
                     </Text>
                   </View>
@@ -271,7 +274,7 @@ export function PerfDashboard({
                     key={event.id}
                     style={[styles.listCard, {backgroundColor: theme.card, borderColor: theme.border}]}>
                     <Text style={[styles.listTitle, {color: theme.text}]}>
-                      {event.source.toUpperCase()} · {formatMs(event.durationMs)}
+                      {event.screen} · {event.source.toUpperCase()} · {formatMs(event.durationMs)}
                     </Text>
                     <Text style={{color: theme.muted}}>{event.note}</Text>
                   </View>
@@ -305,7 +308,9 @@ export function PerfDashboard({
                   key={item.id}
                   style={[styles.listCard, {backgroundColor: theme.card, borderColor: theme.border}]}>
                   <Text style={[styles.listTitle, {color: theme.text}]}>{item.name}</Text>
-                  <Text style={{color: theme.muted}}>{formatMs(item.durationMs)}</Text>
+                  <Text style={{color: theme.muted}}>
+                    {item.screen} · {formatMs(item.durationMs)}
+                  </Text>
                 </View>
               ))}
 

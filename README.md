@@ -66,6 +66,7 @@ const ref = useRef<PerfMonitorApi>(null);
 <PerfMonitor
   ref={ref}
   enabled={__DEV__}
+  currentScreenName="HomeScreen"
   sampleIntervalMs={800}
   jankThresholdMs={17}
   slowRenderThresholdMs={12}
@@ -80,6 +81,18 @@ const ref = useRef<PerfMonitorApi>(null);
 ref.current?.open();
 ref.current?.reset();
 const report = ref.current?.getReport();
+```
+
+With React Navigation, pass the active route so exported reports and jank/render events tell
+you which screen the user was on:
+
+```tsx
+<PerfMonitor
+  enabled={__DEV__}
+  getCurrentScreenName={() => navigationRef.getCurrentRoute()?.name}
+>
+  <RootNavigator />
+</PerfMonitor>
 ```
 
 ## How metrics are collected
