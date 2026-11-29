@@ -75,7 +75,32 @@ export function PerfDashboard({
 }: Props) {
   const [tab, setTab] = useState<Tab>('overview');
 
-  const healthColor = colorForIssue(issue, theme);
+  // Keep previous FPS/memory severity, and combine with cause diagnosis.
+  const metricHealth = useMemo(() => {
+    const fps = severityForFps(frames?.uiFps || jsFps);
+    const mem = severityForMemory(
+      memory?.appUsedMb || 0,
+      memory?.deviceTotalMb || 0,
+    );
+    if (fps === 'bad' || mem === 'bad' || issue.severity === 'bad') return 'bad';
+    if (fps === 'warn' || mem === 'warn' || issue.severity === 'warn') return 'warn';
+    return 'good';
+  }, [
+    frames?.uiFps,
+    issue.severity,
+    jsFps,
+    memory?.appUsedMb,
+    memory?.deviceTotalMb,
+  ]);
+
+  const healthColor =
+    issue.cause === 'ok'
+      ? metricHealth === 'good'
+        ? theme.good
+        : metricHealth === 'warn'
+          ? theme.warn
+          : theme.bad
+      : colorForIssue(issue, theme);
 
   const causeGuide = useMemo(
     () => [

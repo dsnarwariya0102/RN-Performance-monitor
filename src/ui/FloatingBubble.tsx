@@ -9,7 +9,7 @@ import {
   type GestureResponderEvent,
   type PanResponderGestureState,
 } from 'react-native';
-import type {PerfIssue, PerfTheme} from '../types';
+import type {PerfIssue, PerfTheme, Severity} from '../types';
 import {colorForIssue, formatFps, formatMb} from '../types';
 
 type Props = {
@@ -17,6 +17,9 @@ type Props = {
   uiFps: number;
   memoryMb: number;
   jankCount: number;
+  /** Existing overall severity from FPS/memory helpers. */
+  severity: Severity;
+  /** Plain-English cause diagnosis. */
   issue: PerfIssue;
   theme: PerfTheme;
   onPress: () => void;
@@ -42,11 +45,20 @@ export function FloatingBubble({
   uiFps,
   memoryMb,
   jankCount,
+  severity,
   issue,
   theme,
   onPress,
 }: Props) {
-  const tone = colorForIssue(issue, theme);
+  // Keep previous severity coloring, and enrich with cause-specific color when useful.
+  const tone =
+    issue.cause === 'ok'
+      ? severity === 'good'
+        ? theme.good
+        : severity === 'warn'
+          ? theme.warn
+          : theme.bad
+      : colorForIssue(issue, theme);
 
   const sizeRef = useRef({width: 160, height: 92});
   const posRef = useRef(defaultOrigin(160, 92));
