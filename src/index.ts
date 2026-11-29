@@ -4,6 +4,8 @@ export {nativeCollector} from './collectors/NativeCollector';
 export {
   DEFAULT_THEME,
   average,
+  colorForIssue,
+  diagnosePerfIssue,
   formatFps,
   formatMb,
   formatMs,
@@ -14,6 +16,8 @@ export {
   type InteractionRecord,
   type JankEvent,
   type MemorySnapshot,
+  type PerfCause,
+  type PerfIssue,
   type PerfMonitorApi,
   type PerfMonitorProps,
   type PerfReport,

@@ -38,27 +38,32 @@ export default function App() {
 }
 ```
 
-That’s it. In debug mode you’ll see a floating **PERF** bubble with live FPS + memory. Tap it for the dashboard.
+That’s it. In debug mode you’ll see a floating bubble with live FPS + a clear reason label. Tap it for the dashboard.
 
-## What developers get
+## Why is my screen laggy?
 
-### Floating bubble
-Live summary:
+The monitor’s main job is to answer this while you use the app:
 
-`JS 58 · UI 60`  
-`180 MB · jank 2`
+| Badge | Meaning |
+|---|---|
+| **SMOOTH** | Screen feels fine right now |
+| **HEAVY RENDER** | React rendering/commit is expensive |
+| **JS BUSY** | JS thread busy (listeners, timers, state, logic) |
+| **UI BLOCK** | Native/UI thread blocked (layout, images, animations) |
+| **MEMORY** | Memory pressure may be causing lag |
 
-Color changes with health:
-- green = healthy
-- amber = warning
-- red = jank / pressure
+So a developer can immediately understand:
+- laggy because of **rendering**?
+- laggy because **JS is busy**?
+- laggy because **UI/main thread** is blocked?
 
 ### Dashboard tabs
 1. **Overview** — metric cards + sparklines  
-2. **Memory** — app / JS / native / graphics breakdown  
-3. **Renders** — slow React commits  
-4. **Jank** — UI/JS frame spikes  
-5. **Actions** — measure interactions, reset, export JSON  
+2. **Why** — plain-English cause + what to check next  
+3. **Memory** — app / JS / native / graphics breakdown  
+4. **Renders** — slow React commits  
+5. **Jank** — UI/JS frame spikes  
+6. **Actions** — measure interactions, reset, export JSON  
 
 ## Advanced
 

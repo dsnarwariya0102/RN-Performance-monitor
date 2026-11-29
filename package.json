@@ -1,7 +1,7 @@
 {
   "name": "rn-performance-monitor",
-  "version": "1.1.3",
-  "description": "Chucker-style React Native performance monitor: live FPS, memory, jank, React render times, and a polished debug UI.",
+  "version": "1.2.0",
+  "description": "Chucker-style React Native performance monitor that tells developers WHY a screen feels laggy: heavy render, JS busy, UI block, or memory pressure.",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
   "react-native": "lib/index.js",

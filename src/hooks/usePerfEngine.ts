@@ -4,6 +4,7 @@ import {JsFpsCollector} from '../collectors/JsFpsCollector';
 import {nativeCollector} from '../collectors/NativeCollector';
 import {
   average,
+  diagnosePerfIssue,
   type FrameSnapshot,
   type InteractionRecord,
   type JankEvent,
@@ -193,22 +194,50 @@ export function usePerfEngine(options: Options) {
     setUiFpsHistory([]);
   }, []);
 
+  const frameView = frames ? {...frames, jsFps: frames.jsFps || jsFps} : null;
+  const recentSlowRender = slowRenders[0] ?? null;
+  const recentJsJank = jankEvents.find(event => event.source === 'js') ?? null;
+  const recentUiJank = jankEvents.find(event => event.source === 'ui') ?? null;
+
+  const issue = useMemo(
+    () =>
+      diagnosePerfIssue({
+        jsFps,
+        uiFps: frameView?.uiFps || 0,
+        maxFrameMs: frameView?.maxFrameMs || 0,
+        memoryMb: memory?.appUsedMb || 0,
+        deviceTotalMb: memory?.deviceTotalMb || 0,
+        recentSlowRender,
+        recentJsJank,
+        recentUiJank,
+      }),
+    [
+      frameView?.maxFrameMs,
+      frameView?.uiFps,
+      jsFps,
+      memory?.appUsedMb,
+      memory?.deviceTotalMb,
+      recentJsJank,
+      recentSlowRender,
+      recentUiJank,
+    ],
+  );
+
   const report = useMemo<PerfReport>(() => {
     return {
       createdAt: Date.now(),
       currentScreen: getScreenName(),
+      issue,
       memory,
-      frames: frames
-        ? {...frames, jsFps: frames.jsFps || jsFps}
-        : {
-            timestamp: Date.now(),
-            jsFps,
-            uiFps: 0,
-            droppedFrames: 0,
-            jankCount: 0,
-            maxFrameMs: 0,
-            avgFrameMs: 0,
-          },
+      frames: frameView ?? {
+        timestamp: Date.now(),
+        jsFps,
+        uiFps: 0,
+        droppedFrames: 0,
+        jankCount: 0,
+        maxFrameMs: 0,
+        avgFrameMs: 0,
+      },
       slowRenders,
       jankEvents,
       interactions,
@@ -219,9 +248,10 @@ export function usePerfEngine(options: Options) {
       },
     };
   }, [
-    frames,
+    frameView,
     getScreenName,
     interactions,
+    issue,
     jankEvents,
     jsFps,
     jsFpsHistory,
@@ -233,8 +263,9 @@ export function usePerfEngine(options: Options) {
 
   return {
     memory,
-    frames: frames ? {...frames, jsFps: frames.jsFps || jsFps} : null,
+    frames: frameView,
     jsFps,
+    issue,
     memoryHistory,
     jsFpsHistory,
     uiFpsHistory,

@@ -13,11 +13,13 @@ import type {
   InteractionRecord,
   JankEvent,
   MemorySnapshot,
+  PerfIssue,
   PerfReport,
   PerfTheme,
   RenderRecord,
 } from '../types';
 import {
+  colorForIssue,
   formatFps,
   formatMb,
   formatMs,
@@ -28,7 +30,7 @@ import {
 import {MetricCard} from './MetricCard';
 import {Sparkline} from './Sparkline';
 
-type Tab = 'overview' | 'memory' | 'renders' | 'jank' | 'actions';
+type Tab = 'overview' | 'why' | 'memory' | 'renders' | 'jank' | 'actions';
 
 type Props = {
   visible: boolean;
@@ -36,6 +38,7 @@ type Props = {
   memory: MemorySnapshot | null;
   frames: FrameSnapshot | null;
   jsFps: number;
+  issue: PerfIssue;
   memoryHistory: number[];
   jsFpsHistory: number[];
   uiFpsHistory: number[];
@@ -49,7 +52,7 @@ type Props = {
   onEndInteraction: (name: string) => void;
 };
 
-const TABS: Tab[] = ['overview', 'memory', 'renders', 'jank', 'actions'];
+const TABS: Tab[] = ['overview', 'why', 'memory', 'renders', 'jank', 'actions'];
 
 export function PerfDashboard({
   visible,
@@ -57,6 +60,7 @@ export function PerfDashboard({
   memory,
   frames,
   jsFps,
+  issue,
   memoryHistory,
   jsFpsHistory,
   uiFpsHistory,
@@ -71,19 +75,33 @@ export function PerfDashboard({
 }: Props) {
   const [tab, setTab] = useState<Tab>('overview');
 
-  const health = useMemo(() => {
-    const fps = severityForFps(frames?.uiFps || jsFps);
-    const mem = severityForMemory(
-      memory?.appUsedMb || 0,
-      memory?.deviceTotalMb || 0,
-    );
-    if (fps === 'bad' || mem === 'bad') return 'bad';
-    if (fps === 'warn' || mem === 'warn') return 'warn';
-    return 'good';
-  }, [frames?.uiFps, jsFps, memory?.appUsedMb, memory?.deviceTotalMb]);
+  const healthColor = colorForIssue(issue, theme);
 
-  const healthColor =
-    health === 'good' ? theme.good : health === 'warn' ? theme.warn : theme.bad;
+  const causeGuide = useMemo(
+    () => [
+      {
+        badge: 'HEAVY RENDER',
+        meaning: 'React component tree is expensive to commit.',
+      },
+      {
+        badge: 'JS BUSY',
+        meaning: 'JS thread busy — listeners, timers, state, or logic work.',
+      },
+      {
+        badge: 'UI BLOCK',
+        meaning: 'Native/UI thread blocked — layout, images, animations.',
+      },
+      {
+        badge: 'MEMORY',
+        meaning: 'Memory pressure may be making the screen feel laggy.',
+      },
+      {
+        badge: 'SMOOTH',
+        meaning: 'No major lag detected on this screen right now.',
+      },
+    ],
+    [],
+  );
 
   const exportReport = async () => {
     const payload = JSON.stringify(report, null, 2);
@@ -116,10 +134,16 @@ export function PerfDashboard({
 
         <View style={[styles.health, {backgroundColor: theme.card, borderColor: theme.border}]}>
           <View style={[styles.healthDot, {backgroundColor: healthColor}]} />
-          <Text style={[styles.healthText, {color: theme.text}]}>
-            App health: {health.toUpperCase()}
+          <Text style={[styles.healthText, {color: healthColor}]}>
+            {issue.badge}
           </Text>
-          <Text style={[styles.healthMeta, {color: theme.text}]}>
+          <Text style={[styles.healthTitle, {color: theme.text}]}>
+            {issue.title}
+          </Text>
+          <Text style={[styles.healthMeta, {color: theme.muted}]}>
+            {issue.hint}
+          </Text>
+          <Text style={[styles.healthMeta, {color: theme.text, marginTop: 8}]}>
             Screen: {report.currentScreen}
           </Text>
           <Text style={[styles.healthMeta, {color: theme.muted}]}>
@@ -204,6 +228,40 @@ export function PerfDashboard({
               <Panel title="Memory history" theme={theme}>
                 <Sparkline values={memoryHistory} color={theme.warn} />
               </Panel>
+            </>
+          ) : null}
+
+          {tab === 'why' ? (
+            <>
+              <Panel title="Why is this screen laggy?" theme={theme}>
+                <Text style={[styles.whyBadge, {color: healthColor}]}>
+                  {issue.badge}
+                </Text>
+                <Text style={[styles.whyTitle, {color: theme.text}]}>
+                  {issue.title}
+                </Text>
+                <Text style={[styles.help, {color: theme.muted}]}>
+                  {issue.hint}
+                </Text>
+              </Panel>
+
+              <Panel title="How to read the badges" theme={theme}>
+                {causeGuide.map(item => (
+                  <View key={item.badge} style={styles.guideRow}>
+                    <Text style={[styles.guideBadge, {color: theme.text}]}>
+                      {item.badge}
+                    </Text>
+                    <Text style={[styles.help, {color: theme.muted, flex: 1}]}>
+                      {item.meaning}
+                    </Text>
+                  </View>
+                ))}
+              </Panel>
+
+              <Text style={[styles.help, {color: theme.muted}]}>
+                Tip: pass `getCurrentScreenName` so every issue is linked to the
+                active screen name.
+              </Text>
             </>
           ) : null}
 
@@ -410,8 +468,13 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   healthDot: {width: 10, height: 10, borderRadius: 5, marginBottom: 8},
-  healthText: {fontSize: 16, fontWeight: '800'},
-  healthMeta: {marginTop: 4, fontSize: 12},
+  healthText: {fontSize: 14, fontWeight: '800', letterSpacing: 0.4},
+  healthTitle: {marginTop: 6, fontSize: 16, fontWeight: '800'},
+  healthMeta: {marginTop: 4, fontSize: 12, lineHeight: 17},
+  whyBadge: {fontSize: 13, fontWeight: '800', letterSpacing: 0.5},
+  whyTitle: {marginTop: 6, fontSize: 16, fontWeight: '800'},
+  guideRow: {gap: 4, marginBottom: 10},
+  guideBadge: {fontSize: 12, fontWeight: '800'},
   tabs: {paddingHorizontal: 16, paddingTop: 14, gap: 8},
   tab: {
     borderWidth: 1,

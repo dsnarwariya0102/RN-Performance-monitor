@@ -9,15 +9,15 @@ import {
   type GestureResponderEvent,
   type PanResponderGestureState,
 } from 'react-native';
-import type {PerfTheme, Severity} from '../types';
-import {formatFps, formatMb} from '../types';
+import type {PerfIssue, PerfTheme} from '../types';
+import {colorForIssue, formatFps, formatMb} from '../types';
 
 type Props = {
   jsFps: number;
   uiFps: number;
   memoryMb: number;
   jankCount: number;
-  severity: Severity;
+  issue: PerfIssue;
   theme: PerfTheme;
   onPress: () => void;
 };
@@ -42,18 +42,17 @@ export function FloatingBubble({
   uiFps,
   memoryMb,
   jankCount,
-  severity,
+  issue,
   theme,
   onPress,
 }: Props) {
-  const tone =
-    severity === 'good' ? theme.good : severity === 'warn' ? theme.warn : theme.bad;
+  const tone = colorForIssue(issue, theme);
 
-  const sizeRef = useRef({width: 140, height: 72});
-  const posRef = useRef(defaultOrigin(140, 72));
+  const sizeRef = useRef({width: 160, height: 92});
+  const posRef = useRef(defaultOrigin(160, 92));
   const startRef = useRef({x: 0, y: 0});
   const draggedRef = useRef(false);
-  const [position, setPosition] = useState(() => defaultOrigin(140, 72));
+  const [position, setPosition] = useState(() => defaultOrigin(160, 92));
 
   const panResponder = useMemo(
     () =>
@@ -134,11 +133,14 @@ export function FloatingBubble({
         },
       ]}>
       <View style={[styles.pulse, {backgroundColor: tone}]} />
-      <Text style={[styles.title, {color: theme.text}]}>PERF</Text>
+      <Text style={[styles.badge, {color: tone}]}>{issue.badge}</Text>
       <Text style={[styles.line, {color: theme.text}]}>
         JS {formatFps(jsFps)} · UI {formatFps(uiFps || jsFps)}
       </Text>
-      <Text style={[styles.sub, {color: theme.muted}]}>
+      <Text style={[styles.sub, {color: theme.muted}]} numberOfLines={2}>
+        {issue.title}
+      </Text>
+      <Text style={[styles.meta, {color: theme.muted}]}>
         {formatMb(memoryMb)} · jank {jankCount}
       </Text>
     </View>
@@ -148,7 +150,8 @@ export function FloatingBubble({
 const styles = StyleSheet.create({
   bubble: {
     position: 'absolute',
-    minWidth: 132,
+    minWidth: 156,
+    maxWidth: 210,
     borderRadius: 18,
     borderWidth: 1.5,
     paddingHorizontal: 12,
@@ -168,10 +171,10 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
   },
-  title: {
+  badge: {
     fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.6,
   },
   line: {
     marginTop: 4,
@@ -180,7 +183,13 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   sub: {
-    marginTop: 2,
+    marginTop: 3,
     fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '600',
+  },
+  meta: {
+    marginTop: 3,
+    fontSize: 10,
   },
 });
