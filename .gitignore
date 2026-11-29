@@ -2,6 +2,7 @@ node_modules/
 android/build/
 android/.gradle/
 ios/build/
+lib/
 .DS_Store
 *.log
 *.tgz

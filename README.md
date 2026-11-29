@@ -21,6 +21,8 @@ npm i rn-performance-monitor
 cd ios && pod install
 ```
 
+Requires React Native `>=0.73` and React `>=18.2`. The npm package ships compiled JS (`lib/`) plus native Android/iOS sources.
+
 ## Enable like Chucker
 
 ```tsx
